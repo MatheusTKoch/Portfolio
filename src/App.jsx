@@ -4,8 +4,10 @@ import Title from "./Title";
 import Description from "./Description";
 import Tecnologies from "./Tecnologies";
 import Projects from "./Projects";
+import Activity from "./Activity";
 import Timeline from "./Timeline";
 import Contact from "./Contact";
+import Reveal from "./Reveal";
 import { Box } from "@chakra-ui/react";
 
 function App() {
@@ -28,12 +30,13 @@ function App() {
       >
         <Header />
         <Box pt="70px" position="relative" zIndex="1" width="100%"> 
-          <Title />
-          <Description />
-          <Tecnologies />
-          <Projects />
-          <Timeline />
-          <Contact />
+          <Reveal><Title /></Reveal>
+          <Reveal><Description /></Reveal>
+          <Reveal><Tecnologies /></Reveal>
+          <Reveal><Projects /></Reveal>
+          <Reveal><Activity /></Reveal>
+          <Reveal><Timeline /></Reveal>
+          <Reveal><Contact /></Reveal>
         </Box>
       </Box>
     </Background>

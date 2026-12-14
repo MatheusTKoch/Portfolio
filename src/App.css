@@ -81,3 +81,22 @@ html {
   animation: wave 2.5s infinite;
   transform-origin: 70% 70%;
 }
+
+.section-reveal {
+  opacity: 0;
+  transform: translate3d(-48px, 0, 0);
+  transition: opacity 0.9s ease, transform 0.9s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.section-reveal.is-visible {
+  opacity: 1;
+  transform: translate3d(0, 0, 0);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .section-reveal {
+    opacity: 1;
+    transform: none;
+    transition: none;
+  }
+}

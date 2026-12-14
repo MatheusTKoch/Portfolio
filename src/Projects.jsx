@@ -56,9 +56,9 @@ const projectsData = [
       "Script em Python para realizar backup automático de arquivos do Obsidian, com opções de agendamento e personalização.",
     image: "obsidian_backup_tool.png",
     technologies: ["Python"],
-    demoUrl: "",
-    repoUrl: "https://github.com/MatheusTKoch/Backup_Obsidian",
-    downloadUrl: "https://github.com/MatheusTKoch/Backup_Obsidian/releases/latest"
+    demoUrl: "https://matheustkoch.github.io/Obsidian_Vault_Backup/",
+    repoUrl: "https://github.com/MatheusTKoch/Obsidian_Vault_Backup",
+    primaryActionLabel: "Ver site"
   }
 ];
 
@@ -192,7 +192,7 @@ const ProjectCard = ({ project, featured = false }) => {
                 bg: "blue.500"
               }}
             >
-              Ver Demo
+              {project.primaryActionLabel || "Ver Demo"}
             </Button>
           ) : null}
           <Button
@@ -227,6 +227,7 @@ ProjectCard.propTypes = {
     demoUrl: PropTypes.string,
     repoUrl: PropTypes.string.isRequired,
     downloadUrl: PropTypes.string,
+    primaryActionLabel: PropTypes.string,
     featured: PropTypes.bool
   }).isRequired,
   featured: PropTypes.bool

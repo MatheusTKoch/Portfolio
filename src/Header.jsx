@@ -1,100 +1,86 @@
 import { FaGithub, FaLinkedin } from "react-icons/fa";
 import { IconButton, Flex, Link, Box, Text } from "@chakra-ui/react";
-import { useColorModeValue } from "./components/ui/color-mode";
+
+const whiteLine =
+  "linear-gradient(90deg, rgba(255,255,255,0), rgba(255,255,255,0.92), rgba(255,255,255,0))";
 
 function Header() {
-    const bgColor = useColorModeValue(
-        'rgba(34, 43, 53, 0.9)',
-        'rgba(26, 32, 44, 0.9)'    
-    );
-    const borderColor = useColorModeValue(
-        'rgba(34, 43, 53, 0.9)', 
-        'rgba(26, 32, 44, 0.3)'    
-    );
+  return (
+    <Box
+      as="header"
+      position="fixed"
+      top={0}
+      left={0}
+      right={0}
+      zIndex={1000}
+      backdropFilter="blur(18px)"
+      backgroundColor="rgba(8, 8, 12, 0.62)"
+      color="white"
+    >
+      <Flex
+        maxW="container.lg"
+        mx="auto"
+        py={3}
+        px={6}
+        justify="space-between"
+        align="center"
+      >
+        <Text fontSize="lg" fontWeight="semibold" letterSpacing="tight" color="whitesmoke">
+          Matheus T. K.
+        </Text>
 
-    return (
-        <Box
-            as="header"
-            position="fixed"
-            top={0}
-            left={0}
-            right={0}
-            zIndex={1000}
-            backdropFilter="blur(10px)"
-            backgroundColor={bgColor}
-            borderBottom="1px solid"
-            borderColor={borderColor}
-            transition="all 0.3s"
-            color="white"
-        >
-            <Flex
-                maxW="container.lg"
-                mx="auto"
-                py={3}
-                px={6}
-                justify="space-between"
-                align="center"
+        <Flex gap={2}>
+          <Link
+            href="https://github.com/MatheusTKoch"
+            target="_blank"
+            rel="noopener noreferrer"
+            _hover={{ textDecoration: "none" }}
+          >
+            <IconButton
+              aria-label="GitHub"
+              variant="ghost"
+              rounded="full"
+              size="md"
+              bg="transparent"
+              color="white"
+              borderWidth="1px"
+              borderColor="whiteAlpha.400"
+              _hover={{
+                bg: "whiteAlpha.200",
+                borderColor: "whiteAlpha.800"
+              }}
             >
-                <Flex align="center">
-                    <Text
-                        fontSize="xl"
-                        fontWeight="bold"
-                        letterSpacing="wide"
-                    >
-                        <Text as="span" color="black">
-                            Matheus{" "}
-                        </Text>
-                        <Text as="span" color="white">
-                            T. K.
-                        </Text>
-                    </Text>
-                </Flex>
-
-                <Flex gap={4}>
-                    <Link 
-                        href="https://github.com/MatheusTKoch" 
-                        target="_blank"
-                        _hover={{ transform: "translateY(-2px)" }}
-                        transition="all 0.3s"
-                    >
-                        <IconButton
-                            aria-label="GitHub"
-                            variant="ghost"
-                            rounded="full"
-                            size="lg"
-                            color="black"
-                            _hover={{
-                                bg: "whiteAlpha.200",
-                                color: "white"
-                            }}
-                        >
-                            <FaGithub size={24}/>
-                        </IconButton>
-                    </Link>
-                    <Link 
-                        href="https://www.linkedin.com/in/matheus-trilha-koch-712806162/" 
-                        target="_blank"
-                        _hover={{ transform: "translateY(-2px)" }}
-                        transition="all 0.3s"
-                    >
-                        <IconButton
-                            aria-label="LinkedIn"
-                            variant="ghost"
-                            rounded="full"
-                            size="lg"
-                            color="black"
-                            _hover={{
-                                bg: "whiteAlpha.200",
-                                color: "white"
-                            }}
-                        >
-                            <FaLinkedin size={24}/>
-                        </IconButton>
-                    </Link>
-                </Flex>
-            </Flex>
-        </Box>
-    );
+              <FaGithub size={18} color="white" />
+            </IconButton>
+          </Link>
+          <Link
+            href="https://www.linkedin.com/in/matheus-trilha-koch-712806162/"
+            target="_blank"
+            rel="noopener noreferrer"
+            _hover={{ textDecoration: "none" }}
+          >
+            <IconButton
+              aria-label="LinkedIn"
+              variant="ghost"
+              rounded="full"
+              size="md"
+              bg="transparent"
+              color="white"
+              borderWidth="1px"
+              borderColor="whiteAlpha.400"
+              _hover={{
+                bg: "whiteAlpha.200",
+                borderColor: "whiteAlpha.800"
+              }}
+            >
+              <FaLinkedin size={18} color="white" />
+            </IconButton>
+          </Link>
+        </Flex>
+      </Flex>
+      <Box h="1px" background={whiteLine} />
+    </Box>
+  );
 }
 
 export default Header;
