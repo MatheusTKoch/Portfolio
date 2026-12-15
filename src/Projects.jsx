@@ -1,9 +1,7 @@
-import { useState } from "react";
 import PropTypes from "prop-types";
 import {
   Text,
   Image,
-  Button,
   VStack,
   HStack,
   Box,
@@ -16,7 +14,8 @@ import {
   WrapItem
 } from "@chakra-ui/react";
 import { FaGithub } from "react-icons/fa";
-import { useColorModeValue } from "./components/ui/color-mode";
+import SurfaceCard from "./components/SurfaceCard";
+import SectionHeading from "./components/SectionHeading";
 
 const projectsData = [
   {
@@ -85,54 +84,97 @@ const featuredRepos = [
   }
 ];
 
-const ProjectCard = ({ project, featured = false }) => {
-  const [isHovered, setIsHovered] = useState(false);
-  const cardBg = useColorModeValue("rgba(54, 50, 50, 0.9)", "rgba(45, 55, 72, 0.9)");
-  const borderColor = useColorModeValue(
-    featured ? "rgba(35, 177, 68, 0.55)" : "rgba(54, 50, 50, 0.9)",
-    featured ? "rgba(35, 177, 68, 0.45)" : "rgba(74, 85, 104, 0.6)"
-  );
-  const textColor = useColorModeValue("whitesmoke", "rgba(226, 232, 240, 0.9)");
-  const badgeBg = useColorModeValue("rgba(226, 232, 240, 0.8)", "rgba(74, 85, 104, 0.8)");
-  const badgeColor = useColorModeValue("rgba(41, 46, 54, 0.9)", "rgba(226, 232, 240, 0.9)");
-  const codeHoverBg = useColorModeValue("rgba(237, 242, 247, 0.8)", "rgba(45, 55, 72, 0.8)");
-  const codeHoverBorder = useColorModeValue("rgba(203, 213, 224, 0.8)", "rgba(74, 85, 104, 0.8)");
+const pillLink = {
+  display: "inline-flex",
+  alignItems: "center",
+  gap: 2,
+  px: 4,
+  py: 2,
+  borderRadius: "full",
+  fontSize: "sm",
+  fontWeight: "medium",
+  _hover: { textDecoration: "none", transform: "translateY(-1px)" }
+};
+
+function ProjectActions({ project }) {
   const hasDownload = Boolean(project.downloadUrl);
   const hasDemo = Boolean(project.demoUrl);
+  const primaryHref = hasDownload ? project.downloadUrl : project.demoUrl;
+  const primaryLabel = hasDownload ? "Download" : project.primaryActionLabel || "Ver Demo";
 
   return (
-    <Box
-      maxW={featured ? "100%" : "sm"}
-      w="100%"
-      borderWidth="1px"
-      borderRadius="lg"
-      overflow="hidden"
-      boxShadow={isHovered ? "xl" : "lg"}
-      transition="transform 0.3s ease, box-shadow 0.3s ease, border-color 0.3s ease"
-      borderColor={borderColor}
-      bg={cardBg}
-      onMouseEnter={() => setIsHovered(true)}
-      onMouseLeave={() => setIsHovered(false)}
-      transform={isHovered ? "translateY(-8px)" : "none"}
-      height="100%"
-    >
-      <Box position="relative">
+    <HStack mt={4} gap={3} justifyContent="flex-start">
+      {hasDownload || hasDemo ? (
+        <Link
+          href={primaryHref}
+          target="_blank"
+          rel="noopener noreferrer"
+          bg="whiteAlpha.900"
+          color="gray.900"
+          {...pillLink}
+        >
+          {primaryLabel}
+        </Link>
+      ) : null}
+      <Link
+        href={project.repoUrl}
+        target="_blank"
+        rel="noopener noreferrer"
+        borderWidth="1px"
+        borderColor="whiteAlpha.400"
+        color="whitesmoke"
+        {...pillLink}
+        _hover={{
+          textDecoration: "none",
+          borderColor: "whiteAlpha.800",
+          bg: "whiteAlpha.100",
+          transform: "translateY(-1px)"
+        }}
+      >
+        <FaGithub />
+        Código
+      </Link>
+    </HStack>
+  );
+}
+
+ProjectActions.propTypes = {
+  project: PropTypes.shape({
+    demoUrl: PropTypes.string,
+    repoUrl: PropTypes.string.isRequired,
+    downloadUrl: PropTypes.string,
+    primaryActionLabel: PropTypes.string
+  }).isRequired
+};
+
+const ProjectCard = ({ project, featured = false }) => (
+  <SurfaceCard className="project-card">
+    <Flex direction={{ base: "column", md: featured ? "row" : "column" }} h="100%" textAlign="left">
+      <Box
+        className="project-media"
+        position="relative"
+        flex={{ md: featured ? "1 1 46%" : undefined }}
+        minH={featured ? { base: "220px", md: "280px" } : "200px"}
+        maxH={featured ? undefined : "200px"}
+      >
         <Image
           src={project.image}
           alt={project.title}
           objectFit="cover"
-          height={featured ? { base: "220px", md: "280px" } : "200px"}
-          width="100%"
-          fallback={<Box height="200px" width="100%" bg="gray.100" />}
+          w="100%"
+          h="100%"
+          minH={featured ? { base: "220px", md: "280px" } : "200px"}
           loading="lazy"
         />
-        {featured && (
+        {featured ? (
           <Badge
             position="absolute"
             top={3}
             left={3}
-            bg="green.500"
-            color="white"
+            bg="rgba(255, 255, 255, 0.14)"
+            color="whitesmoke"
+            borderWidth="1px"
+            borderColor="rgba(255, 255, 255, 0.35)"
             borderRadius="md"
             px={3}
             py={1}
@@ -142,80 +184,39 @@ const ProjectCard = ({ project, featured = false }) => {
           >
             Destaque
           </Badge>
-        )}
+        ) : null}
       </Box>
-      <Box p={6}>
-        <Box display="flex" alignItems="baseline" flexWrap="wrap" gap={2}>
+      <Box p={6} flex="1" display="flex" flexDirection="column">
+        <Flex gap={2} flexWrap="wrap">
           {project.technologies.map((tech) => (
-            <Badge key={tech} borderRadius="full" px={2} bg={badgeBg} color={badgeColor}>
+            <Box
+              as="span"
+              key={tech}
+              px={2.5}
+              py={0.5}
+              borderRadius="full"
+              borderWidth="1px"
+              borderColor="whiteAlpha.300"
+              color="gray.200"
+              fontSize="xs"
+            >
               {tech}
-            </Badge>
+            </Box>
           ))}
-        </Box>
-
-        <Heading mt={2} fontSize={featured ? "2xl" : "xl"} fontWeight="semibold" lineHeight="tight" color={textColor}>
+        </Flex>
+        <Heading mt={3} fontSize={featured ? "2xl" : "xl"} fontWeight="semibold" lineHeight="tight" color="whitesmoke">
           {project.title}
         </Heading>
-
-        <Text mt={2} fontSize="md" color={textColor}>
+        <Text mt={2} fontSize="md" color="gray.200">
           {project.description}
         </Text>
-
-        <HStack mt={4} spacing={4} justifyContent={featured ? "flex-start" : "center"}>
-          {hasDownload ? (
-            <Button
-              as={Link}
-              href={project.downloadUrl}
-              isExternal
-              colorScheme="green"
-              variant="solid"
-              size="sm"
-              target="_blank"
-              _hover={{
-                transform: "scale(1.05)",
-                bg: "green.500"
-              }}
-            >
-              Download
-            </Button>
-          ) : hasDemo ? (
-            <Button
-              as={Link}
-              href={project.demoUrl}
-              isExternal
-              colorScheme="blue"
-              variant="solid"
-              size="sm"
-              target="_blank"
-              _hover={{
-                transform: "scale(1.05)",
-                bg: "blue.500"
-              }}
-            >
-              {project.primaryActionLabel || "Ver Demo"}
-            </Button>
-          ) : null}
-          <Button
-            as={Link}
-            href={project.repoUrl}
-            isExternal
-            bg="whitesmoke"
-            variant="outline"
-            size="sm"
-            target="_blank"
-            _hover={{
-              bg: codeHoverBg,
-              borderColor: codeHoverBorder,
-              transform: "translateY(-1px)"
-            }}
-          >
-            Código
-          </Button>
-        </HStack>
+        <Box mt="auto">
+          <ProjectActions project={project} />
+        </Box>
       </Box>
-    </Box>
-  );
-};
+    </Flex>
+  </SurfaceCard>
+);
 
 ProjectCard.propTypes = {
   project: PropTypes.shape({
@@ -236,29 +237,17 @@ ProjectCard.propTypes = {
 function Projects() {
   const featuredProject = projectsData.find((project) => project.featured);
   const otherProjects = projectsData.filter((project) => !project.featured);
-  const stripBg = useColorModeValue("rgba(54, 50, 50, 0.55)", "rgba(45, 55, 72, 0.55)");
-  const stripBorder = useColorModeValue("rgba(255, 255, 255, 0.08)", "rgba(74, 85, 104, 0.5)");
-  const chipBg = useColorModeValue("rgba(255, 255, 255, 0.06)", "rgba(255, 255, 255, 0.06)");
-  const chipHoverBg = useColorModeValue("rgba(35, 177, 68, 0.18)", "rgba(35, 177, 68, 0.22)");
 
   return (
-    <Container maxW="container.xl" top="10vh" py={20}>
-      <VStack spacing={12}>
-        <Heading
-          fontSize="3xl"
-          fontWeight="bold"
-          textAlign="center"
-          position="relative"
-          paddingBottom="5%"
-        >
-          Projetos
-        </Heading>
+    <Container maxW="container.xl" py={20}>
+      <VStack gap={12}>
+        <SectionHeading>Projetos</SectionHeading>
 
-        {featuredProject && (
-          <Box width="100%" maxW={{ base: "100%", md: "900px" }} mx="auto">
+        {featuredProject ? (
+          <Box width="100%" maxW={{ base: "100%", md: "960px" }} mx="auto">
             <ProjectCard project={featuredProject} featured />
           </Box>
-        )}
+        ) : null}
 
         <Flex
           gap={8}
@@ -287,12 +276,13 @@ function Projects() {
           mx="auto"
           mt={4}
           p={{ base: 5, md: 6 }}
-          borderRadius="lg"
+          borderRadius="xl"
           borderWidth="1px"
-          borderColor={stripBorder}
-          bg={stripBg}
-          transition="border-color 0.3s ease, transform 0.3s ease"
-          _hover={{ borderColor: "rgba(35, 177, 68, 0.35)" }}
+          borderColor="whiteAlpha.200"
+          bg="rgba(14, 16, 20, 0.72)"
+          textAlign="left"
+          transition="border-color 0.3s ease"
+          _hover={{ borderColor: "rgba(255, 255, 255, 0.28)" }}
         >
           <Flex
             direction={{ base: "column", sm: "row" }}
@@ -311,15 +301,15 @@ function Projects() {
               display="inline-flex"
               alignItems="center"
               gap={2}
-              color="green.300"
+              color="rgba(255, 255, 255, 0.72)"
               fontSize="sm"
-              _hover={{ color: "green.200", textDecoration: "none" }}
+              _hover={{ color: "white", textDecoration: "none" }}
             >
               <FaGithub />
               Ver todos no GitHub
             </Link>
           </Flex>
-          <Wrap spacing={3}>
+          <Wrap gap={3}>
             {featuredRepos.map((repo) => (
               <WrapItem key={repo.name}>
                 <Link
@@ -332,13 +322,13 @@ function Projects() {
                     px={4}
                     py={3}
                     borderRadius="md"
-                    bg={chipBg}
+                    bg="whiteAlpha.100"
                     borderWidth="1px"
                     borderColor="transparent"
                     transition="all 0.25s ease"
                     _hover={{
-                      bg: chipHoverBg,
-                      borderColor: "rgba(35, 177, 68, 0.4)",
+                      bg: "rgba(255, 255, 255, 0.08)",
+                      borderColor: "rgba(255, 255, 255, 0.35)",
                       transform: "translateY(-2px)"
                     }}
                   >

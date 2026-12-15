@@ -1,13 +1,14 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import PropTypes from "prop-types";
 import { Box, Container, Flex, Text } from "@chakra-ui/react";
 import {
   TimelineConnector,
   TimelineContent,
-  TimelineDescription,
   TimelineItem,
-  TimelineRoot,
-  TimelineTitle
+  TimelineRoot
 } from "./components/ui/timeline";
+import { HoverCard } from "./components/ui/hover-card";
+import SectionHeading from "./components/SectionHeading";
 
 const COMMITS_URL =
   "https://api.github.com/search/commits?q=author%3AMatheusTKoch&sort=author-date&order=desc&per_page=10";
@@ -26,6 +27,91 @@ function firstLine(message) {
   return line || "Commit sem mensagem";
 }
 
+function useCoarsePointer() {
+  const [coarse, setCoarse] = useState(() => window.matchMedia("(pointer: coarse)").matches);
+
+  useEffect(() => {
+    const query = window.matchMedia("(pointer: coarse)");
+    const onChange = () => setCoarse(query.matches);
+    query.addEventListener("change", onChange);
+    return () => query.removeEventListener("change", onChange);
+  }, []);
+
+  return coarse;
+}
+
+function CommitMessage({ message }) {
+  const textRef = useRef(null);
+  const [truncated, setTruncated] = useState(false);
+  const [expanded, setExpanded] = useState(false);
+  const coarse = useCoarsePointer();
+
+  useEffect(() => {
+    const element = textRef.current;
+    if (!element) return undefined;
+
+    const measure = () => {
+      if (element.dataset.expanded === "true") return;
+      setTruncated(element.scrollWidth > element.clientWidth + 1);
+    };
+
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [message, expanded, coarse, truncated]);
+
+  const text = (
+    <Text
+      ref={textRef}
+      data-expanded={expanded ? "true" : "false"}
+      whiteSpace={expanded ? "normal" : "nowrap"}
+      overflow="hidden"
+      textOverflow="ellipsis"
+      minW="0"
+      flex="1"
+      textAlign="left"
+      color="whitesmoke"
+      fontWeight="medium"
+      cursor={coarse && truncated ? "pointer" : "default"}
+      onClick={() => {
+        if (coarse && truncated) setExpanded((value) => !value);
+      }}
+    >
+      {message}
+    </Text>
+  );
+
+  if (!truncated || coarse) return text;
+
+  return (
+    <HoverCard
+      positioning={{ placement: "top" }}
+      contentProps={{
+        bg: "rgba(12, 14, 18, 0.96)",
+        color: "whitesmoke",
+        borderWidth: "1px",
+        borderColor: "whiteAlpha.300",
+        boxShadow: "lg",
+        px: 3,
+        py: 2,
+        maxW: "320px"
+      }}
+      content={
+        <Text fontSize="sm" color="whitesmoke" textAlign="left">
+          {message}
+        </Text>
+      }
+    >
+      {text}
+    </HoverCard>
+  );
+}
+
+CommitMessage.propTypes = {
+  message: PropTypes.string.isRequired
+};
+
 function Activity() {
   const [commits, setCommits] = useState([]);
   const [status, setStatus] = useState("loading");
@@ -43,11 +129,15 @@ function Activity() {
       })
       .then((data) => {
         const items = Array.isArray(data.items) ? data.items : [];
-        const next = items.slice(0, 10).map((item) => ({
-          id: item.sha,
-          date: formatCommitDate(item.commit?.author?.date || item.commit?.committer?.date),
-          message: firstLine(item.commit?.message)
-        }));
+        const next = items
+          .filter((item) => item.repository?.private !== true)
+          .slice(0, 10)
+          .map((item) => ({
+            id: item.sha,
+            date: formatCommitDate(item.commit?.author?.date || item.commit?.committer?.date),
+            message: firstLine(item.commit?.message),
+            repo: item.repository?.name || ""
+          }));
         setCommits(next);
         setStatus(next.length ? "ready" : "empty");
       })
@@ -62,15 +152,7 @@ function Activity() {
   return (
     <Box as="section" py={{ base: 8, md: 16 }}>
       <Container maxW="container.lg">
-        <Text
-          fontSize={{ base: "2xl", md: "3xl" }}
-          fontWeight="bold"
-          textAlign="center"
-          mb={{ base: 6, md: 10 }}
-          color="whitesmoke"
-        >
-          O que estou fazendo
-        </Text>
+        <SectionHeading>O que estou fazendo</SectionHeading>
 
         {status === "loading" && (
           <Text color="gray.400" textAlign="center">
@@ -91,36 +173,38 @@ function Activity() {
         )}
 
         {status === "ready" && (
-          <Box maxW="760px" mx="auto" textAlign="left">
-            <TimelineRoot>
-              {commits.map((commit) => (
+          <Box className="activity-timeline" maxW="760px" mx="auto" mt={{ base: 6, md: 8 }} textAlign="left">
+            <TimelineRoot size="md">
+              {commits.map((commit, index) => (
                 <TimelineItem key={commit.id}>
-                  <TimelineConnector bg="#23b144" />
+                  <TimelineConnector className={index === 0 ? "commit-dot commit-dot-live" : "commit-dot"} />
                   <TimelineContent>
-                    <Flex
-                      direction={{ base: "column", sm: "row" }}
-                      align={{ base: "flex-start", sm: "baseline" }}
-                      gap={{ base: 1, sm: 4 }}
-                      textAlign="left"
-                    >
-                      <TimelineDescription
-                        color="gray.400"
-                        minW={{ sm: "5.5rem" }}
+                    <Flex align="center" gap={{ base: 3, md: 4 }} minW="0">
+                      <Text
                         flexShrink={0}
+                        minW="5.2rem"
+                        color="gray.400"
+                        fontSize="sm"
+                        fontVariantNumeric="tabular-nums"
                         textAlign="left"
                       >
                         {commit.date}
-                      </TimelineDescription>
-                      <TimelineTitle
-                        color="whitesmoke"
-                        textAlign="left"
-                        fontWeight="medium"
-                        flex="1"
-                        minW="0"
-                        whiteSpace="normal"
-                      >
-                        {commit.message}
-                      </TimelineTitle>
+                      </Text>
+                      <CommitMessage message={commit.message} />
+                      {commit.repo ? (
+                        <Text
+                          flexShrink={0}
+                          maxW={{ base: "7.5rem", md: "11rem" }}
+                          overflow="hidden"
+                          textOverflow="ellipsis"
+                          whiteSpace="nowrap"
+                          color="gray.400"
+                          fontSize="sm"
+                          textAlign="left"
+                        >
+                          {commit.repo}
+                        </Text>
+                      ) : null}
                     </Flex>
                   </TimelineContent>
                 </TimelineItem>

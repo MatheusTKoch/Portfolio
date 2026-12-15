@@ -1,0 +1,320 @@
+import { useRef } from "react";
+import { Box, Text } from "@chakra-ui/react";
+import * as THREE from "three";
+import PropTypes from "prop-types";
+import { createForceLayout } from "./webgl/forceLayout";
+import { prefersReducedMotion, useThreeCanvas } from "./webgl/useThreeCanvas";
+
+const lineVertexShader = `
+  attribute float aAlpha;
+  attribute float aHot;
+  varying float vAlpha;
+  varying float vHot;
+
+  void main() {
+    vAlpha = aAlpha;
+    vHot = aHot;
+    gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+  }
+`;
+
+const lineFragmentShader = `
+  precision highp float;
+  varying float vAlpha;
+  varying float vHot;
+
+  void main() {
+    vec3 color = mix(vec3(0.62, 0.67, 0.74), vec3(0.40, 0.82, 0.52), vHot);
+    gl_FragColor = vec4(color, vAlpha);
+  }
+`;
+
+const pointVertexShader = `
+  attribute float aSize;
+  attribute float aAlpha;
+  attribute float aHot;
+  uniform float uPixelRatio;
+  varying float vAlpha;
+  varying float vHot;
+
+  void main() {
+    vAlpha = aAlpha;
+    vHot = aHot;
+    gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+    gl_PointSize = aSize * uPixelRatio;
+  }
+`;
+
+const pointFragmentShader = `
+  precision highp float;
+  varying float vAlpha;
+  varying float vHot;
+
+  void main() {
+    vec2 point = gl_PointCoord * 2.0 - 1.0;
+    float dist = dot(point, point);
+    if (dist > 1.0) discard;
+    float halo = smoothstep(1.0, 0.0, dist);
+    float core = smoothstep(0.42, 0.0, dist);
+    vec3 color = mix(vec3(0.55, 0.62, 0.7), vec3(0.55, 0.9, 0.62), vHot);
+    color = mix(color, vec3(0.94, 0.96, 0.97), core * 0.85);
+    gl_FragColor = vec4(color, halo * vAlpha);
+  }
+`;
+
+function adjacencyOf(links) {
+  const map = new Map();
+  const add = (from, to) => {
+    if (!map.has(from)) map.set(from, new Set());
+    map.get(from).add(to);
+  };
+  links.forEach(([from, to]) => {
+    add(from, to);
+    add(to, from);
+  });
+  return map;
+}
+
+const nodeShape = PropTypes.shape({
+  id: PropTypes.string.isRequired,
+  label: PropTypes.string.isRequired,
+  description: PropTypes.string.isRequired,
+  kind: PropTypes.oneOf(["tech", "topic"]).isRequired,
+  icon: PropTypes.elementType,
+  color: PropTypes.string
+});
+
+function TechGraph({ nodes, links, onUnavailable }) {
+  const canvasRef = useRef(null);
+  const nodeEls = useRef({});
+  const cardRef = useRef(null);
+  const cardTitleRef = useRef(null);
+  const cardBodyRef = useRef(null);
+  const activeRef = useRef(null);
+  const pointerKind = useRef("mouse");
+
+  useThreeCanvas(canvasRef, ({ renderer }) => {
+    const scene = new THREE.Scene();
+    const camera = new THREE.OrthographicCamera(0, 1, 0, 1, -10, 10);
+    const adjacency = adjacencyOf(links);
+    const byId = new Map(nodes.map((node) => [node.id, node]));
+    let sim = null;
+    let width = 0;
+    let height = 0;
+
+    const lineGeometry = new THREE.BufferGeometry();
+    const linePositions = new Float32Array(Math.max(links.length, 1) * 6);
+    const lineAlpha = new Float32Array(Math.max(links.length, 1) * 2);
+    const lineHot = new Float32Array(Math.max(links.length, 1) * 2);
+    lineGeometry.setAttribute("position", new THREE.BufferAttribute(linePositions, 3));
+    lineGeometry.setAttribute("aAlpha", new THREE.BufferAttribute(lineAlpha, 1));
+    lineGeometry.setAttribute("aHot", new THREE.BufferAttribute(lineHot, 1));
+    const lineMaterial = new THREE.ShaderMaterial({
+      vertexShader: lineVertexShader,
+      fragmentShader: lineFragmentShader,
+      transparent: true,
+      depthWrite: false
+    });
+    scene.add(new THREE.LineSegments(lineGeometry, lineMaterial));
+
+    const pointGeometry = new THREE.BufferGeometry();
+    const pointPositions = new Float32Array(Math.max(nodes.length, 1) * 3);
+    const pointSize = new Float32Array(Math.max(nodes.length, 1));
+    const pointAlpha = new Float32Array(Math.max(nodes.length, 1));
+    const pointHot = new Float32Array(Math.max(nodes.length, 1));
+    pointGeometry.setAttribute("position", new THREE.BufferAttribute(pointPositions, 3));
+    pointGeometry.setAttribute("aSize", new THREE.BufferAttribute(pointSize, 1));
+    pointGeometry.setAttribute("aAlpha", new THREE.BufferAttribute(pointAlpha, 1));
+    pointGeometry.setAttribute("aHot", new THREE.BufferAttribute(pointHot, 1));
+    const pointMaterial = new THREE.ShaderMaterial({
+      vertexShader: pointVertexShader,
+      fragmentShader: pointFragmentShader,
+      uniforms: { uPixelRatio: { value: renderer.getPixelRatio() } },
+      transparent: true,
+      depthWrite: false
+    });
+    const pointCloud = new THREE.Points(pointGeometry, pointMaterial);
+    pointCloud.frustumCulled = false;
+    scene.add(pointCloud);
+
+    const scales = new Map();
+
+    const paint = () => {
+      if (!sim) return;
+      const active = activeRef.current;
+      const neighbors = active ? adjacency.get(active) : null;
+      sim.setPinned(active);
+
+      sim.edges.forEach(([from, to], index) => {
+        const start = sim.bodies[from];
+        const end = sim.bodies[to];
+        const hot = Boolean(active && (start.id === active || end.id === active));
+        const alpha = !active ? 0.34 : hot ? 0.92 : 0.07;
+        const offset = index * 6;
+        linePositions[offset] = start.x;
+        linePositions[offset + 1] = start.y;
+        linePositions[offset + 2] = 0;
+        linePositions[offset + 3] = end.x;
+        linePositions[offset + 4] = end.y;
+        linePositions[offset + 5] = 0;
+        lineAlpha[index * 2] = alpha;
+        lineAlpha[index * 2 + 1] = alpha;
+        lineHot[index * 2] = hot ? 1 : 0;
+        lineHot[index * 2 + 1] = hot ? 1 : 0;
+      });
+      lineGeometry.attributes.position.needsUpdate = true;
+      lineGeometry.attributes.aAlpha.needsUpdate = true;
+      lineGeometry.attributes.aHot.needsUpdate = true;
+      lineGeometry.setDrawRange(0, sim.edges.length * 2);
+
+      sim.bodies.forEach((body, index) => {
+        const hot = Boolean(active && (body.id === active || neighbors?.has(body.id)));
+        const dim = Boolean(active) && !hot;
+        pointPositions[index * 3] = body.x;
+        pointPositions[index * 3 + 1] = body.y;
+        const base = body.kind === "topic" ? body.radius * 2.5 : 42;
+        pointSize[index] = base * (body.id === active ? 1.2 : 1);
+        pointAlpha[index] = dim ? 0.12 : hot ? 0.95 : 0.55;
+        pointHot[index] = hot ? 1 : 0;
+
+        const element = nodeEls.current[body.id];
+        if (!element) return;
+        const targetScale = body.id === active ? 1.25 : 1;
+        const scale = (scales.get(body.id) ?? 1) + (targetScale - (scales.get(body.id) ?? 1)) * 0.22;
+        scales.set(body.id, scale);
+        element.style.transform = `translate3d(${body.x}px, ${body.y}px, 0) translate(-50%, -50%) scale(${scale})`;
+        element.style.opacity = dim ? "0.34" : "1";
+      });
+      pointGeometry.attributes.position.needsUpdate = true;
+      pointGeometry.attributes.aSize.needsUpdate = true;
+      pointGeometry.attributes.aAlpha.needsUpdate = true;
+      pointGeometry.attributes.aHot.needsUpdate = true;
+      pointGeometry.setDrawRange(0, sim.bodies.length);
+
+      const card = cardRef.current;
+      if (!card) return;
+      const node = active ? byId.get(active) : null;
+      const body = node ? sim.bodies.find((item) => item.id === active) : null;
+      if (!node || !body) {
+        card.style.opacity = "0";
+        return;
+      }
+      if (cardTitleRef.current) cardTitleRef.current.textContent = node.label;
+      if (cardBodyRef.current) cardBodyRef.current.textContent = node.description;
+      const cardWidth = card.offsetWidth || 230;
+      const cardHeight = card.offsetHeight || 88;
+      let x = body.x + 34;
+      let y = body.y - cardHeight / 2;
+      if (x + cardWidth > width - 10) x = body.x - cardWidth - 34;
+      if (x < 10) x = 10;
+      y = Math.max(10, Math.min(height - cardHeight - 10, y));
+      card.style.opacity = "1";
+      card.style.transform = `translate3d(${x}px, ${y}px, 0)`;
+    };
+
+    return {
+      resize(nextWidth, nextHeight) {
+        camera.right = nextWidth;
+        camera.bottom = nextHeight;
+        camera.updateProjectionMatrix();
+        pointMaterial.uniforms.uPixelRatio.value = renderer.getPixelRatio();
+        if (!sim) {
+          sim = createForceLayout(nodes, links, nextWidth, nextHeight);
+          sim.preheat();
+        } else {
+          sim.resize(nextWidth, nextHeight);
+        }
+        width = nextWidth;
+        height = nextHeight;
+      },
+      update(time) {
+        if (!sim) return;
+        if (!prefersReducedMotion()) sim.step(time, { drift: true });
+        paint();
+        renderer.render(scene, camera);
+      },
+      dispose() {
+        lineGeometry.dispose();
+        lineMaterial.dispose();
+        pointGeometry.dispose();
+        pointMaterial.dispose();
+      }
+    };
+  }, { onUnavailable });
+
+  const activate = (id, kind) => {
+    pointerKind.current = kind;
+    if (kind === "touch") return;
+    activeRef.current = id;
+  };
+
+  const clear = (id, kind) => {
+    if (kind === "touch") return;
+    if (activeRef.current === id) activeRef.current = null;
+  };
+
+  return (
+    <Box
+      position="relative"
+      w="100%"
+      maxW="960px"
+      mx="auto"
+      h={{ base: "760px", md: "540px" }}
+      onPointerDown={(event) => {
+        if (event.target.closest(".graph-node")) return;
+        activeRef.current = null;
+      }}
+    >
+      <Box as="canvas" ref={canvasRef} aria-hidden="true" className="particle-canvas" />
+      {nodes.map((node) => {
+        const Icon = node.icon;
+        return (
+          <Box
+            as="button"
+            type="button"
+            key={node.id}
+            ref={(element) => {
+              nodeEls.current[node.id] = element;
+            }}
+            className="graph-node"
+            aria-label={node.label}
+            position="absolute"
+            top="0"
+            left="0"
+            zIndex="1"
+            color={node.color || "white"}
+            onPointerEnter={(event) => activate(node.id, event.pointerType)}
+            onPointerLeave={(event) => clear(node.id, event.pointerType)}
+            onFocus={() => {
+              activeRef.current = node.id;
+            }}
+            onBlur={() => clear(node.id, "mouse")}
+            onPointerDown={(event) => {
+              pointerKind.current = event.pointerType;
+              event.stopPropagation();
+            }}
+            onClick={() => {
+              if (pointerKind.current !== "touch") return;
+              activeRef.current = activeRef.current === node.id ? null : node.id;
+            }}
+          >
+            {Icon ? <Icon /> : <span className="graph-topic-hit" />}
+            {node.kind === "topic" ? <span className="graph-label">{node.label}</span> : null}
+          </Box>
+        );
+      })}
+      <Box ref={cardRef} className="graph-card" aria-hidden="true">
+        <Text ref={cardTitleRef} fontSize="sm" fontWeight="semibold" color="whitesmoke" />
+        <Text ref={cardBodyRef} mt={1} fontSize="xs" color="gray.300" lineHeight="1.5" />
+      </Box>
+    </Box>
+  );
+}
+
+TechGraph.propTypes = {
+  nodes: PropTypes.arrayOf(nodeShape).isRequired,
+  links: PropTypes.arrayOf(PropTypes.arrayOf(PropTypes.string)).isRequired,
+  onUnavailable: PropTypes.func
+};
+
+export default TechGraph;

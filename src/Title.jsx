@@ -1,5 +1,41 @@
+import { useEffect, useState } from "react";
 import { Box, Text, Flex, useBreakpointValue } from "@chakra-ui/react";
 import './App.css';
+
+const GREETING = "Olá, eu sou o";
+const NAME = "Matheus";
+
+const TYPING_START_DELAY = 700;
+const KEY_DELAY_MIN = 90;
+const KEY_DELAY_MAX = 170;
+
+function prefersReducedMotion() {
+  return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+}
+
+function useTypedLength(length) {
+  const [typed, setTyped] = useState(() => (prefersReducedMotion() ? length : 0));
+
+  useEffect(() => {
+    if (prefersReducedMotion()) return undefined;
+
+    let count = 0;
+    let timer = 0;
+
+    const typeNext = () => {
+      count += 1;
+      setTyped(count);
+      if (count >= length) return;
+      const delay = KEY_DELAY_MIN + Math.random() * (KEY_DELAY_MAX - KEY_DELAY_MIN);
+      timer = window.setTimeout(typeNext, delay);
+    };
+
+    timer = window.setTimeout(typeNext, TYPING_START_DELAY);
+    return () => window.clearTimeout(timer);
+  }, [length]);
+
+  return typed;
+}
 
 function Title() {
   const fontSize = useBreakpointValue({
@@ -8,17 +44,9 @@ function Title() {
     md: "5xl",
     lg: "6xl"
   });
-  
-  const spacing = useBreakpointValue({
-    base: 4,
-    md: 6
-  });
 
-  const iconSize = useBreakpointValue({
-    base: "32px",
-    md: "40px",
-    lg: "48px"
-  });
+  const typed = useTypedLength(NAME.length);
+  const isTyping = typed < NAME.length;
 
   return (
     <Box 
@@ -38,29 +66,32 @@ function Title() {
         mx="auto"
         px={{ base: 4, md: 8 }}
       >
-        <Flex
-          direction={{ base: "column", md: "row" }}
-          align="center"
-          justify="center"
-          gap={spacing}
+        <Text
+          as="h1"
+          aria-label={`${GREETING} ${NAME}`}
+          fontSize={fontSize}
+          fontWeight="bold"
+          lineHeight="1.5"
+          textAlign="center"
+          letterSpacing="tight"
+          color="whitesmoke"
         >
-          <Text
-            fontSize={fontSize}
-            fontWeight="bold"
-            textAlign="center"
-            letterSpacing="tight"
-            color="whitesmoke"
-            mb={{ base: 2, md: 0 }}
-          >
-            Olá, eu sou o Matheus
-          </Text>
-          <Text 
-            fontSize={iconSize}
-            className="wave-animation"
-          >
-            👋
-          </Text>
-        </Flex>
+          <span aria-hidden="true">
+            {GREETING}{" "}
+            {/* O ::before invisível, sem altura, já dá ao bloco a largura do nome inteiro: o título não se mexe enquanto as letras entram. */}
+            <Box
+              as="span"
+              display="inline-block"
+              whiteSpace="nowrap"
+              textAlign="left"
+              data-text={NAME}
+              _before={{ content: "attr(data-text)", display: "block", height: "0", visibility: "hidden" }}
+            >
+              {NAME.slice(0, typed)}
+              <span className={isTyping ? "type-cursor" : "type-cursor is-blinking"} />
+            </Box>
+          </span>
+        </Text>
         <Text
           mt={6}
           fontSize={{ base: "lg", md: "xl" }}

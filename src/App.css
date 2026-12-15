@@ -14,15 +14,10 @@
   }
 }
 
-@keyframes wave {
-  0% { transform: rotate(0deg); }
-  10% { transform: rotate(14deg); }
-  20% { transform: rotate(-8deg); }
-  30% { transform: rotate(14deg); }
-  40% { transform: rotate(-4deg); }
-  50% { transform: rotate(10deg); }
-  60% { transform: rotate(0deg); }
-  100% { transform: rotate(0deg); }
+@keyframes cursor-blink {
+  0%, 45% { opacity: 1; }
+  55%, 95% { opacity: 0; }
+  100% { opacity: 1; }
 }
 
 body {
@@ -77,9 +72,249 @@ html {
   overflow-x: hidden;
 }
 
-.wave-animation {
-  animation: wave 2.5s infinite;
-  transform-origin: 70% 70%;
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.particle-heading {
+  position: relative;
+  display: inline-block;
+  max-width: 100%;
+}
+
+.particle-solid {
+  transition: opacity 0.4s ease;
+}
+
+.particle-canvas {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.particle-heading .particle-canvas {
+  top: -56px;
+  left: -88px;
+  right: auto;
+  bottom: auto;
+  width: calc(100% + 176px);
+  height: calc(100% + 112px);
+  max-width: none;
+  opacity: 0;
+  transition: opacity 0.4s ease;
+}
+
+.particle-heading.is-hot .particle-solid {
+  opacity: 0;
+}
+
+.particle-heading.is-hot .particle-canvas {
+  opacity: 1;
+}
+
+.graph-node {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  line-height: 0;
+  cursor: pointer;
+  opacity: 0;
+}
+
+.graph-node svg {
+  width: 32px;
+  height: 32px;
+  display: block;
+}
+
+.graph-node:focus-visible {
+  outline: 2px solid rgba(35, 177, 68, 0.85);
+  outline-offset: 4px;
+  border-radius: 10px;
+}
+
+.graph-topic-hit {
+  display: block;
+  width: 44px;
+  height: 44px;
+}
+
+.graph-label {
+  position: absolute;
+  top: 24px;
+  left: 50%;
+  width: 112px;
+  transform: translateX(-50%);
+  font-size: 12px;
+  line-height: 1.25;
+  font-weight: 500;
+  text-align: center;
+  color: rgba(226, 232, 240, 0.92);
+  pointer-events: none;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.95), 0 0 10px rgba(0, 0, 0, 0.85);
+}
+
+.graph-card {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 2;
+  width: 230px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(12, 14, 18, 0.94);
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.35);
+  text-align: left;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.2s ease;
+}
+
+.surface-card {
+  position: relative;
+  height: 100%;
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 16px;
+  background: rgba(14, 16, 20, 0.78);
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.28);
+  transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.35s ease, box-shadow 0.35s ease;
+}
+
+.surface-card::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  background: radial-gradient(220px circle at var(--mx, 50%) var(--my, 0%), rgba(255, 255, 255, 0.14), transparent 62%);
+  opacity: 0;
+  transition: opacity 0.35s ease;
+}
+
+.surface-card:hover {
+  border-color: rgba(255, 255, 255, 0.42);
+  transform: translateY(-4px);
+  box-shadow: 0 18px 44px rgba(0, 0, 0, 0.38);
+}
+
+.surface-card:hover::before {
+  opacity: 1;
+}
+
+.surface-card-body {
+  position: relative;
+  z-index: 2;
+  height: 100%;
+}
+
+.project-media {
+  overflow: hidden;
+}
+
+.project-media img {
+  transition: transform 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.project-card:hover .project-media img {
+  transform: scale(1.045);
+}
+
+.commit-dot,
+.career-dot,
+.commit-dot-live,
+.career-dot-current {
+  background: transparent;
+  box-shadow: none;
+  outline: none;
+  border: 1.5px solid rgba(35, 177, 68, 0.45);
+}
+
+.activity-timeline .chakra-timeline__separator,
+.career-timeline .chakra-timeline__separator {
+  border-color: rgba(255, 255, 255, 0.28);
+}
+
+.surface-card ul,
+.career-timeline ul {
+  list-style: disc;
+}
+
+.surface-card li::marker,
+.career-timeline li::marker {
+  color: rgba(203, 213, 225, 0.95);
+}
+
+.activity-timeline .chakra-timeline__connector {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.activity-timeline .chakra-timeline__content,
+.career-timeline .chakra-timeline__content {
+  padding-bottom: 1.35rem;
+}
+
+.commit-hover-card[data-state="open"] {
+  animation: commit-card-in 220ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.commit-hover-card[data-state="closed"] {
+  animation: commit-card-out 160ms ease;
+}
+
+@keyframes commit-card-in {
+  from { opacity: 0; transform: translateY(6px) scale(0.96); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@keyframes commit-card-out {
+  from { opacity: 1; transform: translateY(0) scale(1); }
+  to { opacity: 0; transform: translateY(4px) scale(0.98); }
+}
+
+@media (max-width: 768px) {
+  .graph-node svg {
+    width: 24px;
+    height: 24px;
+  }
+
+  .graph-label {
+    width: 96px;
+    font-size: 11px;
+  }
+}
+
+.type-cursor {
+  --cursor-width: max(2px, 0.055em);
+  --cursor-gap: 0.08em;
+  display: inline-block;
+  width: var(--cursor-width);
+  height: 1em;
+  margin-left: var(--cursor-gap);
+  /* margem negativa: o cursor não ocupa largura na linha */
+  margin-right: calc(-1 * (var(--cursor-gap) + var(--cursor-width)));
+  border-radius: 1px;
+  background-color: currentColor;
+  vertical-align: -0.14em;
+}
+
+.type-cursor.is-blinking {
+  animation: cursor-blink 1.1s infinite;
 }
 
 .section-reveal {
@@ -98,5 +333,18 @@ html {
     opacity: 1;
     transform: none;
     transition: none;
+  }
+
+  .type-cursor {
+    animation: none;
+    display: none;
+  }
+
+  .particle-heading.is-hot .particle-solid {
+    opacity: 1;
+  }
+
+  .particle-heading.is-hot .particle-canvas {
+    opacity: 0;
   }
 }

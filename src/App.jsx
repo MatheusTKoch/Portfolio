@@ -3,6 +3,7 @@ import Header from "./Header";
 import Title from "./Title";
 import Description from "./Description";
 import Tecnologies from "./Tecnologies";
+import Deliveries from "./Deliveries";
 import Projects from "./Projects";
 import Activity from "./Activity";
 import Timeline from "./Timeline";
@@ -33,6 +34,7 @@ function App() {
           <Reveal><Title /></Reveal>
           <Reveal><Description /></Reveal>
           <Reveal><Tecnologies /></Reveal>
+          <Reveal><Deliveries /></Reveal>
           <Reveal><Projects /></Reveal>
           <Reveal><Activity /></Reveal>
           <Reveal><Timeline /></Reveal>
