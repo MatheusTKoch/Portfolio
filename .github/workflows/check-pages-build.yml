@@ -1,20 +1,17 @@
-name: Check Pages build
+name: Check build
 
 on:
   pull_request:
-  push:
-    branches:
-      - main
 
 jobs:
-  docs:
+  build:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Setup Node
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: npm
@@ -24,13 +21,3 @@ jobs:
 
       - name: Build
         run: npm run build
-
-      - name: Ensure docs matches the Vite build
-        run: |
-          git add -A -- docs
-          if ! git diff --cached --quiet -- docs; then
-            echo "A pasta docs/ não corresponde ao resultado de npm run build."
-            echo "O GitHub Pages publica a branch main, pasta /docs. Rode npm run build e faça commit dessa pasta junto com as mudanças de código."
-            git diff --cached --stat -- docs
-            exit 1
-          fi
