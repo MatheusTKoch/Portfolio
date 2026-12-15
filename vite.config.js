@@ -5,7 +5,7 @@ export default defineConfig({
   plugins: [react()],
   base: '/Portfolio/',
   build: {
-    outDir: 'docs',
+    outDir: 'dist',
     assetsDir: 'assets'
   },
   publicDir: 'public'
