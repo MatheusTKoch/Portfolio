@@ -166,6 +166,7 @@ const ProjectCard = ({ project, featured = false }) => (
           src={project.image}
           alt={project.title}
           objectFit="cover"
+          objectPosition={featured ? "center top" : "center"}
           w="100%"
           h="100%"
           minH={featured ? { base: "220px", md: "280px" } : "200px"}
