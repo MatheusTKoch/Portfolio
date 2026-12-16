@@ -10,8 +10,10 @@ import {
 import { HoverCard } from "./components/ui/hover-card";
 import SectionHeading from "./components/SectionHeading";
 
+// fork:false nesta busca de commits devolve total_count 0, então os forks
+// saem no filtro. Pedimos 30 e ficamos com 10 para um fork na página não encurtar a lista.
 const COMMITS_URL =
-  "https://api.github.com/search/commits?q=author%3AMatheusTKoch&sort=author-date&order=desc&per_page=10";
+  "https://api.github.com/search/commits?q=author%3AMatheusTKoch&sort=author-date&order=desc&per_page=30";
 const COMMIT_CACHE_KEY = "portfolio:github-commits:author:MatheusTKoch:no-forks";
 const COMMIT_CACHE_TTL_MS = 5 * 60 * 1000;
 

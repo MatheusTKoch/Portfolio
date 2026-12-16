@@ -192,5 +192,7 @@ export function useThreeCanvas(canvasRef, createScene, { onUnavailable } = {}) {
     motionQuery.addEventListener("change", onMotion);
 
     return cleanup;
+    // Nós, ligações e texto são constantes. Colocar o criador da cena nas
+    // dependências recriaria o WebGL a cada render, então o efeito usa só canvasRef.
   }, [canvasRef]);
 }
