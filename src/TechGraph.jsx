@@ -24,7 +24,7 @@ const lineFragmentShader = `
   varying float vHot;
 
   void main() {
-    vec3 color = mix(vec3(0.62, 0.67, 0.74), vec3(0.94, 0.96, 0.97), vHot);
+    vec3 color = mix(vec3(0.74, 0.8, 0.88), vec3(0.96, 0.98, 1.0), vHot);
     gl_FragColor = vec4(color, vAlpha);
   }
 `;
@@ -33,13 +33,16 @@ const pointVertexShader = `
   attribute float aSize;
   attribute float aAlpha;
   attribute float aHot;
+  attribute vec3 aColor;
   uniform float uPixelRatio;
   varying float vAlpha;
   varying float vHot;
+  varying vec3 vColor;
 
   void main() {
     vAlpha = aAlpha;
     vHot = aHot;
+    vColor = aColor;
     gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
     gl_PointSize = aSize * uPixelRatio;
   }
@@ -49,18 +52,30 @@ const pointFragmentShader = `
   precision highp float;
   varying float vAlpha;
   varying float vHot;
+  varying vec3 vColor;
 
   void main() {
     vec2 point = gl_PointCoord * 2.0 - 1.0;
-    float dist = dot(point, point);
+    float dist = length(point);
     if (dist > 1.0) discard;
-    float halo = smoothstep(1.0, 0.0, dist);
-    float core = smoothstep(0.42, 0.0, dist);
-    vec3 color = mix(vec3(0.55, 0.62, 0.7), vec3(0.94, 0.96, 0.97), vHot);
-    color = mix(color, vec3(0.94, 0.96, 0.97), core * 0.4);
-    gl_FragColor = vec4(color, halo * vAlpha);
+    float halo = pow(smoothstep(1.0, 0.02, dist), 1.4);
+    float ring = smoothstep(0.76, 0.5, dist) * smoothstep(0.16, 0.4, dist);
+    float core = smoothstep(0.32, 0.0, dist);
+    vec3 color = mix(vColor, vec3(0.97, 0.98, 1.0), core * 0.7);
+    color = mix(color, vec3(1.0), vHot * 0.1);
+    float alpha = (halo * 0.46 + ring * 0.4 + core * 0.92) * vAlpha;
+    gl_FragColor = vec4(color, clamp(alpha, 0.0, 1.0));
   }
 `;
+
+function colorOf(node) {
+  const fallback = node.kind === "topic" ? "#c5d0dc" : "#d5dde6";
+  const hex = String(node.color || fallback).replace("#", "");
+  const value = hex.length === 3 ? hex.split("").map((char) => char + char).join("") : hex;
+  const rgb = Number.parseInt(value, 16);
+  if (!Number.isFinite(rgb) || value.length !== 6) return [0.77, 0.82, 0.86];
+  return [((rgb >> 16) & 255) / 255, ((rgb >> 8) & 255) / 255, (rgb & 255) / 255];
+}
 
 function adjacencyOf(links) {
   const map = new Map();
@@ -127,7 +142,15 @@ function TechGraph({ nodes, links, onUnavailable }) {
     pointGeometry.setAttribute("position", new THREE.BufferAttribute(pointPositions, 3));
     pointGeometry.setAttribute("aSize", new THREE.BufferAttribute(pointSize, 1));
     pointGeometry.setAttribute("aAlpha", new THREE.BufferAttribute(pointAlpha, 1));
+    const pointColors = new Float32Array(Math.max(nodes.length, 1) * 3);
+    nodes.forEach((node, index) => {
+      const [red, green, blue] = colorOf(node);
+      pointColors[index * 3] = red;
+      pointColors[index * 3 + 1] = green;
+      pointColors[index * 3 + 2] = blue;
+    });
     pointGeometry.setAttribute("aHot", new THREE.BufferAttribute(pointHot, 1));
+    pointGeometry.setAttribute("aColor", new THREE.BufferAttribute(pointColors, 3));
     const pointMaterial = new THREE.ShaderMaterial({
       vertexShader: pointVertexShader,
       fragmentShader: pointFragmentShader,
@@ -153,7 +176,7 @@ function TechGraph({ nodes, links, onUnavailable }) {
         const start = sim.bodies[from];
         const end = sim.bodies[to];
         const hot = Boolean(active && (start.id === active || end.id === active));
-        const alpha = !active ? 0.2 : hot ? 0.75 : 0.07;
+        const alpha = !active ? 0.28 : hot ? 0.82 : 0.06;
         const offset = index * 6;
         linePositions[offset] = start.x;
         linePositions[offset + 1] = start.y;
@@ -176,9 +199,9 @@ function TechGraph({ nodes, links, onUnavailable }) {
         const dim = Boolean(active) && !hot;
         pointPositions[index * 3] = body.x;
         pointPositions[index * 3 + 1] = body.y;
-        const base = body.kind === "topic" ? body.radius * 2.5 : 42;
-        pointSize[index] = base * (body.id === active ? 1.2 : 1);
-        pointAlpha[index] = dim ? 0.12 : hot ? 0.95 : 0.55;
+        const base = body.kind === "topic" ? 28 + body.radius * 0.7 : 52;
+        pointSize[index] = base * (body.id === active ? 1.16 : 1);
+        pointAlpha[index] = dim ? 0.2 : hot ? 0.98 : 0.8;
         pointHot[index] = hot ? 1 : 0;
 
         placeRef.current[body.id] = { x: body.x, y: body.y };
@@ -328,7 +351,7 @@ function TechGraph({ nodes, links, onUnavailable }) {
             top="0"
             left="0"
             zIndex="1"
-            color={node.color || "white"}
+            color={node.color || "#c5d0dc"}
             style={{ touchAction: "none" }}
             onPointerEnter={(event) => activate(node.id, event.pointerType)}
             onPointerLeave={(event) => clear(node.id, event.pointerType)}

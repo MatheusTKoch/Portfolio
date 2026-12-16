@@ -147,18 +147,28 @@ html {
   line-height: 0;
   cursor: pointer;
   opacity: 0;
+  outline: none;
+  -webkit-tap-highlight-color: transparent;
 }
 
 .graph-node svg {
   width: 32px;
   height: 32px;
   display: block;
+  filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.7)) drop-shadow(0 0 7px color-mix(in srgb, currentColor 55%, transparent));
 }
 
-.graph-node:focus-visible {
-  outline: 2px solid rgba(255, 255, 255, 0.7);
-  outline-offset: 4px;
-  border-radius: 10px;
+button.graph-node:focus,
+button.graph-node:focus-visible {
+  outline: none;
+}
+
+button.graph-node:focus-visible {
+  border-radius: 999px;
+  box-shadow:
+    0 0 0 2px rgba(8, 10, 14, 0.95),
+    0 0 0 3px color-mix(in srgb, currentColor 72%, #67e8f9),
+    0 0 16px color-mix(in srgb, currentColor 70%, transparent);
 }
 
 .graph-topic-hit {
@@ -259,15 +269,24 @@ html {
 }
 
 .commit-dot,
-.career-dot,
-.commit-dot-live,
-.career-dot-current {
+.career-dot {
   position: relative;
   z-index: 1;
-  background: rgb(12, 14, 16);
-  border: 1.5px solid rgba(35, 177, 68, 0.45);
-  box-shadow: inset 0 0 7px rgba(255, 255, 255, 0.16);
+  background: radial-gradient(circle at 50% 42%, rgba(187, 247, 208, 0.95) 0%, #3ddc6e 42%, #15803d 100%);
+  border: 1.5px solid rgba(220, 252, 231, 0.8);
+  box-shadow:
+    0 0 0 3px rgba(34, 197, 94, 0.14),
+    0 0 8px rgba(34, 197, 94, 0.42);
   outline: none;
+}
+
+.commit-dot-live,
+.career-dot-current {
+  background: radial-gradient(circle at 50% 38%, #f0fdf4 0%, #4ade80 40%, #16a34a 100%);
+  border-color: rgba(240, 253, 244, 0.95);
+  box-shadow:
+    0 0 0 4px rgba(74, 222, 128, 0.22),
+    0 0 12px rgba(74, 222, 128, 0.7);
 }
 
 .commit-dot:hover,
@@ -278,13 +297,18 @@ html {
 .commit-dot-live:active,
 .career-dot-current:hover,
 .career-dot-current:active {
-  border-color: rgba(255, 255, 255, 0.4);
-  box-shadow: inset 0 0 6px rgba(255, 255, 255, 0.22);
+  border-color: #ecfdf5;
+  box-shadow:
+    0 0 0 4px rgba(74, 222, 128, 0.28),
+    0 0 14px rgba(134, 239, 172, 0.75);
 }
 
 .activity-timeline .chakra-timeline__separator,
 .career-timeline .chakra-timeline__separator {
-  border-color: rgba(255, 255, 255, 0.28);
+  border-inline-start-color: rgba(255, 255, 255, 0.72);
+  box-shadow: 0 0 8px rgba(255, 255, 255, 0.2);
+  -webkit-mask-image: linear-gradient(to bottom, transparent, #000 10%, #000 90%, transparent);
+  mask-image: linear-gradient(to bottom, transparent, #000 10%, #000 90%, transparent);
 }
 
 .surface-card ul,
