@@ -387,3 +387,19 @@ html {
     opacity: 0;
   }
 }
+
+.site-background-fallback {
+  background-color: #0a0a0a;
+}
+
+.site-background-fallback::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background-color: #0a0a0a;
+  background-image:
+    radial-gradient(120% 70% at 50% 42%, rgba(70, 110, 130, 0.22), transparent 58%),
+    radial-gradient(80% 45% at 50% 78%, rgba(120, 48, 58, 0.16), transparent 60%);
+}

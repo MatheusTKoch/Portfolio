@@ -18,11 +18,11 @@ function Reveal({ children }) {
 
     const observer = new IntersectionObserver(
       ([entry]) => {
-        if (!entry.isIntersecting) return;
+        if (entry.intersectionRatio <= 0) return;
         setVisible(true);
         observer.disconnect();
       },
-      { threshold: 0.14, rootMargin: "0px 0px -6% 0px" }
+      { threshold: 0, rootMargin: "0px 0px -6% 0px" }
     );
     observer.observe(node);
     return () => observer.disconnect();

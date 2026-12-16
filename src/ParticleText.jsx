@@ -15,10 +15,10 @@ const vertexShader = `
   varying float vActive;
 
   void main() {
-    float active = 1.0 - step(0.5, abs(aLetter - uActiveLetter));
-    vActive = active;
+    float shown = 1.0 - step(0.5, abs(aLetter - uActiveLetter));
+    vActive = shown;
     vec3 pos = position;
-    float scatter = uScatter * uScatter * (3.0 - 2.0 * uScatter) * active;
+    float scatter = uScatter * uScatter * (3.0 - 2.0 * uScatter) * shown;
     vec2 delta = pos.xy - uMouse;
     float influence = exp(-dot(delta, delta) / 1100.0) * scatter;
     pos.xy += delta * influence * 0.72;
@@ -151,7 +151,7 @@ function ParticleText({ text }) {
   useThreeCanvas(canvasRef, ({ renderer }) => {
     const scene = new THREE.Scene();
     const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, -10, 10);
-    const geometry = new THREE.BufferGeometry();
+    let geometry = new THREE.BufferGeometry();
     geometry.setAttribute("position", new THREE.BufferAttribute(new Float32Array([0, 0, 0]), 3));
     geometry.setAttribute("aSeed", new THREE.BufferAttribute(new Float32Array([0]), 1));
     geometry.setAttribute("aLetter", new THREE.BufferAttribute(new Float32Array([-2]), 1));
@@ -181,6 +181,7 @@ function ParticleText({ text }) {
     let lastTime = 0;
     let disposed = false;
     let publishedKey = "";
+    let rebuildTimer = 0;
 
     const publish = (ready) => {
       const key = [...ready].sort((a, b) => a - b).map((index) => `,${index},`).join("");
@@ -189,27 +190,41 @@ function ParticleText({ text }) {
       reportSamplesRef.current(key);
     };
 
-    const rebuild = () => {
+    const rebuildNow = () => {
+      if (disposed) return;
       const heading = headingRef.current;
       const canvas = canvasRef.current;
       if (!heading || !canvas || width < 2 || height < 2) return;
       const sampled = sampleLetters(heading, canvas, width, height);
+      if (disposed) return;
       if (!sampled?.position) {
         geometry.setDrawRange(0, 0);
         publish(sampled?.ready || new Set());
         return;
       }
-      geometry.setAttribute("position", new THREE.BufferAttribute(sampled.position, 3));
-      geometry.setAttribute("aSeed", new THREE.BufferAttribute(sampled.seed, 1));
-      geometry.setAttribute("aLetter", new THREE.BufferAttribute(sampled.letter, 1));
-      geometry.setDrawRange(0, sampled.position.length / 3);
+      const nextGeometry = new THREE.BufferGeometry();
+      nextGeometry.setAttribute("position", new THREE.BufferAttribute(sampled.position, 3));
+      nextGeometry.setAttribute("aSeed", new THREE.BufferAttribute(sampled.seed, 1));
+      nextGeometry.setAttribute("aLetter", new THREE.BufferAttribute(sampled.letter, 1));
+      nextGeometry.setDrawRange(0, sampled.position.length / 3);
+      points.geometry = nextGeometry;
+      geometry.dispose();
+      geometry = nextGeometry;
       publish(sampled.ready);
+    };
+
+    const scheduleRebuild = () => {
+      if (rebuildTimer) window.clearTimeout(rebuildTimer);
+      rebuildTimer = window.setTimeout(() => {
+        rebuildTimer = 0;
+        rebuildNow();
+      }, 120);
     };
 
     if (document.fonts?.ready) {
       document.fonts.ready.then(() => {
-        if (disposed || width < 2 || height < 2) return;
-        rebuild();
+        if (disposed) return;
+        scheduleRebuild();
       });
     }
 
@@ -223,7 +238,7 @@ function ParticleText({ text }) {
         camera.bottom = -height / 2;
         camera.updateProjectionMatrix();
         uniforms.uPixelRatio.value = renderer.getPixelRatio();
-        rebuild();
+        scheduleRebuild();
       },
       update(time, pointer) {
         if (width < 2 || height < 2) return;
@@ -252,6 +267,7 @@ function ParticleText({ text }) {
       },
       dispose() {
         disposed = true;
+        if (rebuildTimer) window.clearTimeout(rebuildTimer);
         geometry.dispose();
         material.dispose();
       }
@@ -335,7 +351,7 @@ function ParticleText({ text }) {
           /\S/.test(char) ? (
             <span
               key={index}
-              className={active === index && sampleKey.includes(`,${index},`) ? "particle-letter is-active" : "particle-letter"}
+              className={!failed && active === index && sampleKey.includes(`,${index},`) ? "particle-letter is-active" : "particle-letter"}
               data-letter={index}
               onPointerEnter={(event) => {
                 if (event.pointerType === "mouse" && performance.now() < suppressUntilRef.current) return;

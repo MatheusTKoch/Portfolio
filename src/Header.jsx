@@ -1,8 +1,6 @@
 import { FaGithub, FaLinkedin } from "react-icons/fa";
-import { IconButton, Flex, Link, Box, Text } from "@chakra-ui/react";
-
-const whiteLine =
-  "linear-gradient(90deg, rgba(255,255,255,0), rgba(255,255,255,0.92), rgba(255,255,255,0))";
+import { IconButton, Flex, Box, Text } from "@chakra-ui/react";
+import { whiteLine } from "./whiteLine";
 
 function Header() {
   return (
@@ -30,52 +28,57 @@ function Header() {
         </Text>
 
         <Flex gap={2}>
-          <Link
-            href="https://github.com/MatheusTKoch"
-            target="_blank"
-            rel="noopener noreferrer"
-            _hover={{ textDecoration: "none" }}
+          {/* type nulo evita que o Button da Chakra grave type="button" no <a>. */}
+          <IconButton
+            asChild
+            type={null}
+            aria-label="GitHub"
+            variant="ghost"
+            rounded="full"
+            size="md"
+            bg="transparent"
+            color="white"
+            borderWidth="1px"
+            borderColor="whiteAlpha.400"
+            _hover={{
+              bg: "whiteAlpha.200",
+              borderColor: "whiteAlpha.800",
+              textDecoration: "none"
+            }}
           >
-            <IconButton
-              aria-label="GitHub"
-              variant="ghost"
-              rounded="full"
-              size="md"
-              bg="transparent"
-              color="white"
-              borderWidth="1px"
-              borderColor="whiteAlpha.400"
-              _hover={{
-                bg: "whiteAlpha.200",
-                borderColor: "whiteAlpha.800"
-              }}
+            <a
+              href="https://github.com/MatheusTKoch"
+              target="_blank"
+              rel="noopener noreferrer"
             >
               <FaGithub size={18} color="white" />
-            </IconButton>
-          </Link>
-          <Link
-            href="https://www.linkedin.com/in/matheus-trilha-koch-712806162/"
-            target="_blank"
-            rel="noopener noreferrer"
-            _hover={{ textDecoration: "none" }}
+            </a>
+          </IconButton>
+          <IconButton
+            asChild
+            type={null}
+            aria-label="LinkedIn"
+            variant="ghost"
+            rounded="full"
+            size="md"
+            bg="transparent"
+            color="white"
+            borderWidth="1px"
+            borderColor="whiteAlpha.400"
+            _hover={{
+              bg: "whiteAlpha.200",
+              borderColor: "whiteAlpha.800",
+              textDecoration: "none"
+            }}
           >
-            <IconButton
-              aria-label="LinkedIn"
-              variant="ghost"
-              rounded="full"
-              size="md"
-              bg="transparent"
-              color="white"
-              borderWidth="1px"
-              borderColor="whiteAlpha.400"
-              _hover={{
-                bg: "whiteAlpha.200",
-                borderColor: "whiteAlpha.800"
-              }}
+            <a
+              href="https://www.linkedin.com/in/matheus-trilha-koch-712806162/"
+              target="_blank"
+              rel="noopener noreferrer"
             >
               <FaLinkedin size={18} color="white" />
-            </IconButton>
-          </Link>
+            </a>
+          </IconButton>
         </Flex>
       </Flex>
       <Box h="1px" background={whiteLine} />

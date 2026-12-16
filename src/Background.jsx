@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import * as THREE from "three";
 import { Box } from "@chakra-ui/react";
 import PropTypes from "prop-types";
@@ -69,17 +69,25 @@ function pixelRatioCap() {
 
 function Background({ children }) {
   const canvasRef = useRef(null);
+  const [fallback, setFallback] = useState(false);
 
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return undefined;
 
-    const renderer = new THREE.WebGLRenderer({
-      canvas,
-      antialias: false,
-      alpha: false,
-      powerPreference: "high-performance"
-    });
+    let renderer;
+    try {
+      renderer = new THREE.WebGLRenderer({
+        canvas,
+        antialias: false,
+        alpha: false,
+        powerPreference: "high-performance"
+      });
+    } catch (error) {
+      console.error("WebGL background unavailable", error);
+      setFallback(true);
+      return undefined;
+    }
     renderer.setClearColor(0x0a0a0a, 1);
 
     const scene = new THREE.Scene();
@@ -135,6 +143,7 @@ function Background({ children }) {
       }
 
       renderer.render(scene, camera);
+      if (!running) return;
       frameId = requestAnimationFrame(renderFrame);
     };
 
@@ -162,27 +171,52 @@ function Background({ children }) {
       startLoop();
     };
 
+    let cleaned = false;
+    const cleanup = () => {
+      if (cleaned) return;
+      cleaned = true;
+      running = false;
+      if (frameId) cancelAnimationFrame(frameId);
+      frameId = 0;
+      canvas.removeEventListener("webglcontextlost", onContextLost);
+      window.removeEventListener("resize", resize);
+      window.removeEventListener("pointermove", onPointerMove);
+      document.removeEventListener("visibilitychange", onVisibility);
+      try {
+        geometry.dispose();
+        material.dispose();
+        renderer.dispose();
+      } catch (error) {
+        console.error("WebGL background dispose failed", error);
+      }
+    };
+
+    const onContextLost = (event) => {
+      event.preventDefault();
+      console.error("WebGL background context lost");
+      cleanup();
+      setFallback(true);
+    };
+
     resize();
     startLoop();
 
+    canvas.addEventListener("webglcontextlost", onContextLost);
     window.addEventListener("resize", resize);
     window.addEventListener("pointermove", onPointerMove, { passive: true });
     document.addEventListener("visibilitychange", onVisibility);
 
-    return () => {
-      running = false;
-      if (frameId) cancelAnimationFrame(frameId);
-      window.removeEventListener("resize", resize);
-      window.removeEventListener("pointermove", onPointerMove);
-      document.removeEventListener("visibilitychange", onVisibility);
-      geometry.dispose();
-      material.dispose();
-      renderer.dispose();
-    };
+    return cleanup;
   }, []);
 
   return (
-    <Box position="relative" minH="100vh" width="100%" overflow="hidden">
+    <Box
+      className={fallback ? "site-background-fallback" : undefined}
+      position="relative"
+      minH="100vh"
+      width="100%"
+      overflow="hidden"
+    >
       <Box
         as="canvas"
         ref={canvasRef}
@@ -194,7 +228,7 @@ function Background({ children }) {
         height="100vh"
         zIndex="0"
         pointerEvents="none"
-        display="block"
+        display={fallback ? "none" : "block"}
       />
       <Box
         position="relative"

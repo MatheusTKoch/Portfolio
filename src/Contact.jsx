@@ -1,8 +1,6 @@
 import { Box, Container, Text, HStack, Link, Icon } from "@chakra-ui/react";
 import { FaGithub, FaLinkedin } from "react-icons/fa";
-
-const whiteLine =
-  "linear-gradient(90deg, rgba(255,255,255,0), rgba(255,255,255,0.92), rgba(255,255,255,0))";
+import { whiteLine } from "./whiteLine";
 
 function Contact() {
   const year = new Date().getFullYear();
