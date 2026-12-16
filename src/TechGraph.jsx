@@ -107,6 +107,7 @@ function TechGraph({ nodes, links, onUnavailable }) {
   const cardBodyRef = useRef(null);
   const activeRef = useRef(null);
   const pointerKind = useRef("mouse");
+  const touchWasActive = useRef(false);
   const dragRef = useRef(null);
   const placeRef = useRef({});
 
@@ -361,6 +362,7 @@ function TechGraph({ nodes, links, onUnavailable }) {
             onBlur={() => clear(node.id, "mouse")}
             onPointerDown={(event) => {
               pointerKind.current = event.pointerType;
+              touchWasActive.current = event.pointerType === "touch" && activeRef.current === node.id;
               event.stopPropagation();
               if (event.button !== 0) return;
               const point = localPoint(event);
@@ -402,7 +404,7 @@ function TechGraph({ nodes, links, onUnavailable }) {
                 return;
               }
               if (pointerKind.current !== "touch") return;
-              activeRef.current = activeRef.current === node.id ? null : node.id;
+              activeRef.current = touchWasActive.current ? null : node.id;
             }}
           >
             {Icon ? <Icon /> : <span className="graph-topic-hit" />}
