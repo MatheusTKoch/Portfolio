@@ -34,8 +34,9 @@ const projectsData = [
     title: "Visual Weather App",
     description:
       "Previsão do tempo com cena visual, busca por cidade e consulta à Open-Meteo direto do navegador.",
-    image: "weather_app.png",
+    image: "weather_app.webp",
     technologies: ["Vue 3", "TypeScript", "Three.js", "Open-Meteo"],
+    demoUrl: "https://matheustkoch.github.io/visual_weather_app/",
     repoUrl: "https://github.com/MatheusTKoch/visual_weather_app"
   },
   {
