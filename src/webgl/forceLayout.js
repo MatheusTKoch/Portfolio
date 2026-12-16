@@ -1,5 +1,6 @@
 // Simulação pequena o bastante para caber na seção: molas nas ligações,
 // repulsão entre todos os nós, atração ao centro e um limite nas bordas.
+// Com um nó arrastado, as arestas que o tocam usam uma mola mais forte.
 export function createForceLayout(nodeDefs, linkDefs, width, height) {
   const degree = new Map(nodeDefs.map((node) => [node.id, 0]));
   linkDefs.forEach(([from, to]) => {
@@ -39,7 +40,8 @@ export function createForceLayout(nodeDefs, linkDefs, width, height) {
     const count = bodies.length;
     const narrow = viewWidth < 520;
     const repulsion = Math.min(viewWidth, viewHeight) * (narrow ? 78 : 42);
-    const spring = 0.018;
+    const restSpring = 0.018;
+    const dragSpring = 0.08;
     const rest = Math.min(viewWidth, viewHeight) * (narrow ? 0.22 : 0.2);
     const centering = 0.01;
     const damping = 0.78;
@@ -73,6 +75,7 @@ export function createForceLayout(nodeDefs, linkDefs, width, height) {
       const dx = end.x - start.x;
       const dy = end.y - start.y;
       const dist = Math.hypot(dx, dy) || 1;
+      const spring = start.pinned || end.pinned ? dragSpring : restSpring;
       const magnitude = (dist - rest) * spring;
       const fx = (dx / dist) * magnitude;
       const fy = (dy / dist) * magnitude;
@@ -96,8 +99,8 @@ export function createForceLayout(nodeDefs, linkDefs, width, height) {
       body.vx += (originX - body.x) * centering;
       body.vy += (originY - body.y) * centering;
       if (drift) {
-        body.vx += Math.sin(time * 0.37 + index * 1.7) * 0.045;
-        body.vy += Math.cos(time * 0.29 + index * 1.15) * 0.045;
+        body.vx += Math.sin(time * 0.37 + index * 1.7) * 0.012;
+        body.vy += Math.cos(time * 0.29 + index * 1.15) * 0.012;
       }
       body.vx *= damping;
       body.vy *= damping;
@@ -140,11 +143,28 @@ export function createForceLayout(nodeDefs, linkDefs, width, height) {
     viewHeight = nextHeight;
   }
 
-  function setPinned(id) {
+  let dragging = false;
+
+  function dragTo(id, x, y) {
+    dragging = true;
     bodies.forEach((body) => {
-      body.pinned = body.id === id;
+      const held = body.id === id;
+      body.pinned = held;
+      if (!held) return;
+      body.x = x;
+      body.y = y;
+      body.vx = 0;
+      body.vy = 0;
     });
   }
 
-  return { bodies, edges, step, preheat, resize, setPinned };
+  function releaseDrag() {
+    if (!dragging) return;
+    dragging = false;
+    bodies.forEach((body) => {
+      body.pinned = false;
+    });
+  }
+
+  return { bodies, edges, step, preheat, resize, dragTo, releaseDrag };
 }

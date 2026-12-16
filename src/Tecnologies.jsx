@@ -225,7 +225,7 @@ function Technologies() {
   const [graph, setGraph] = useState(() => webglAvailable());
 
   return (
-    <Box as="section" py={{ base: 25, md: 35 }}>
+    <Box as="section" py={{ base: 12, md: 20 }}>
       <Container maxW="container.lg">
         <SectionHeading>Tecnologias</SectionHeading>
         {graph ? (

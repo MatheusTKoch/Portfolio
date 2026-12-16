@@ -239,7 +239,7 @@ function Projects() {
   const otherProjects = projectsData.filter((project) => !project.featured);
 
   return (
-    <Container maxW="container.xl" py={20}>
+    <Container maxW="container.xl" py={{ base: 8, md: 16 }}>
       <VStack gap={12}>
         <SectionHeading>Projetos</SectionHeading>
 

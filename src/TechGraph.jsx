@@ -24,7 +24,7 @@ const lineFragmentShader = `
   varying float vHot;
 
   void main() {
-    vec3 color = mix(vec3(0.62, 0.67, 0.74), vec3(0.40, 0.82, 0.52), vHot);
+    vec3 color = mix(vec3(0.62, 0.67, 0.74), vec3(0.94, 0.96, 0.97), vHot);
     gl_FragColor = vec4(color, vAlpha);
   }
 `;
@@ -56,8 +56,8 @@ const pointFragmentShader = `
     if (dist > 1.0) discard;
     float halo = smoothstep(1.0, 0.0, dist);
     float core = smoothstep(0.42, 0.0, dist);
-    vec3 color = mix(vec3(0.55, 0.62, 0.7), vec3(0.55, 0.9, 0.62), vHot);
-    color = mix(color, vec3(0.94, 0.96, 0.97), core * 0.85);
+    vec3 color = mix(vec3(0.55, 0.62, 0.7), vec3(0.94, 0.96, 0.97), vHot);
+    color = mix(color, vec3(0.94, 0.96, 0.97), core * 0.4);
     gl_FragColor = vec4(color, halo * vAlpha);
   }
 `;
@@ -92,6 +92,8 @@ function TechGraph({ nodes, links, onUnavailable }) {
   const cardBodyRef = useRef(null);
   const activeRef = useRef(null);
   const pointerKind = useRef("mouse");
+  const dragRef = useRef(null);
+  const placeRef = useRef({});
 
   useThreeCanvas(canvasRef, ({ renderer }) => {
     const scene = new THREE.Scene();
@@ -143,13 +145,12 @@ function TechGraph({ nodes, links, onUnavailable }) {
       if (!sim) return;
       const active = activeRef.current;
       const neighbors = active ? adjacency.get(active) : null;
-      sim.setPinned(active);
 
       sim.edges.forEach(([from, to], index) => {
         const start = sim.bodies[from];
         const end = sim.bodies[to];
         const hot = Boolean(active && (start.id === active || end.id === active));
-        const alpha = !active ? 0.34 : hot ? 0.92 : 0.07;
+        const alpha = !active ? 0.2 : hot ? 0.75 : 0.07;
         const offset = index * 6;
         linePositions[offset] = start.x;
         linePositions[offset + 1] = start.y;
@@ -177,6 +178,7 @@ function TechGraph({ nodes, links, onUnavailable }) {
         pointAlpha[index] = dim ? 0.12 : hot ? 0.95 : 0.55;
         pointHot[index] = hot ? 1 : 0;
 
+        placeRef.current[body.id] = { x: body.x, y: body.y };
         const element = nodeEls.current[body.id];
         if (!element) return;
         const targetScale = body.id === active ? 1.25 : 1;
@@ -229,6 +231,9 @@ function TechGraph({ nodes, links, onUnavailable }) {
       },
       update(time) {
         if (!sim) return;
+        const drag = dragRef.current;
+        if (drag?.moved) sim.dragTo(drag.id, drag.x, drag.y);
+        else sim.releaseDrag();
         if (!prefersReducedMotion()) sim.step(time, { drift: true });
         paint();
         renderer.render(scene, camera);
@@ -251,6 +256,25 @@ function TechGraph({ nodes, links, onUnavailable }) {
   const clear = (id, kind) => {
     if (kind === "touch") return;
     if (activeRef.current === id) activeRef.current = null;
+  };
+
+  const localPoint = (event) => {
+    const canvas = canvasRef.current;
+    if (!canvas) return null;
+    const rect = canvas.getBoundingClientRect();
+    return {
+      x: event.clientX - rect.left,
+      y: event.clientY - rect.top
+    };
+  };
+
+  const finishDrag = (event) => {
+    const drag = dragRef.current;
+    if (!drag || drag.suppressClick || drag.pointerId !== event.pointerId) return;
+    dragRef.current = drag.moved ? { suppressClick: true } : null;
+    if (event.currentTarget.hasPointerCapture?.(event.pointerId)) {
+      event.currentTarget.releasePointerCapture(event.pointerId);
+    }
   };
 
   return (
@@ -283,6 +307,7 @@ function TechGraph({ nodes, links, onUnavailable }) {
             left="0"
             zIndex="1"
             color={node.color || "white"}
+            style={{ touchAction: "none" }}
             onPointerEnter={(event) => activate(node.id, event.pointerType)}
             onPointerLeave={(event) => clear(node.id, event.pointerType)}
             onFocus={() => {
@@ -292,8 +317,45 @@ function TechGraph({ nodes, links, onUnavailable }) {
             onPointerDown={(event) => {
               pointerKind.current = event.pointerType;
               event.stopPropagation();
+              if (event.button !== 0) return;
+              const point = localPoint(event);
+              if (!point) return;
+              const place = placeRef.current[node.id];
+              dragRef.current = {
+                id: node.id,
+                pointerId: event.pointerId,
+                originX: point.x,
+                originY: point.y,
+                x: place?.x ?? point.x,
+                y: place?.y ?? point.y,
+                offsetX: place ? point.x - place.x : 0,
+                offsetY: place ? point.y - place.y : 0,
+                moved: false
+              };
+              event.currentTarget.setPointerCapture(event.pointerId);
+            }}
+            onPointerMove={(event) => {
+              const drag = dragRef.current;
+              if (!drag || drag.suppressClick || drag.pointerId !== event.pointerId) return;
+              const point = localPoint(event);
+              if (!point) return;
+              if (!drag.moved && Math.hypot(point.x - drag.originX, point.y - drag.originY) < 6) return;
+              drag.moved = true;
+              drag.x = point.x - drag.offsetX;
+              drag.y = point.y - drag.offsetY;
+            }}
+            onPointerUp={finishDrag}
+            onPointerCancel={finishDrag}
+            onLostPointerCapture={(event) => {
+              const drag = dragRef.current;
+              if (!drag || drag.suppressClick || drag.pointerId !== event.pointerId) return;
+              dragRef.current = drag.moved ? { suppressClick: true } : null;
             }}
             onClick={() => {
+              if (dragRef.current?.suppressClick) {
+                dragRef.current = null;
+                return;
+              }
               if (pointerKind.current !== "touch") return;
               activeRef.current = activeRef.current === node.id ? null : node.id;
             }}
