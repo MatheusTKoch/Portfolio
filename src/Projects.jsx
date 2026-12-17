@@ -34,8 +34,9 @@ const projectsData = [
     title: "Visual Weather App",
     description:
       "Previsão do tempo com cena visual, busca por cidade e consulta à Open-Meteo direto do navegador.",
-    image: "weather_app.png",
+    image: "weather_app.webp",
     technologies: ["Vue 3", "TypeScript", "Three.js", "Open-Meteo"],
+    demoUrl: "https://matheustkoch.github.io/visual_weather_app/",
     repoUrl: "https://github.com/MatheusTKoch/visual_weather_app"
   },
   {
@@ -165,6 +166,7 @@ const ProjectCard = ({ project, featured = false }) => (
           src={project.image}
           alt={project.title}
           objectFit="cover"
+          objectPosition={featured ? "center top" : "center"}
           w="100%"
           h="100%"
           minH={featured ? { base: "220px", md: "280px" } : "200px"}
