@@ -31,13 +31,12 @@ const projectsData = [
   },
   {
     id: 2,
-    title: "Weather App",
+    title: "Visual Weather App",
     description:
-      "Aplicativo para detalhamento da previsão atual com suporte para múltiplas cidades e visualização de dados.",
+      "Previsão do tempo com cena visual, busca por cidade e consulta à Open-Meteo direto do navegador.",
     image: "weather_app.png",
-    technologies: ["VueJS", "Flask", "Open Weather API"],
-    demoUrl: "https://matheustkoch.github.io/weather_app/",
-    repoUrl: "https://github.com/MatheusTKoch/weather_app"
+    technologies: ["Vue 3", "TypeScript", "Three.js", "Open-Meteo"],
+    repoUrl: "https://github.com/MatheusTKoch/visual_weather_app"
   },
   {
     id: 3,
@@ -81,6 +80,11 @@ const featuredRepos = [
     name: "PrjCursoDelphi",
     description: "Projeto de estudo e prática em Delphi",
     url: "https://github.com/MatheusTKoch/PrjCursoDelphi"
+  },
+  {
+    name: "DevTools",
+    description: "Caixa de ferramentas para o desenvolvedor em Delphi 12 VCL",
+    url: "https://github.com/MatheusTKoch/Dev_Tools"
   }
 ];
 
