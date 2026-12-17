@@ -18,7 +18,8 @@ export function webglAvailable() {
   try {
     const probe = document.createElement("canvas");
     return Boolean(probe.getContext("webgl2") || probe.getContext("webgl"));
-  } catch {
+  } catch (error) {
+    console.error("WebGL probe failed", error);
     return false;
   }
 }
@@ -50,12 +51,14 @@ export function useThreeCanvas(canvasRef, createScene, { onUnavailable } = {}) {
         alpha: true,
         powerPreference: "high-performance"
       });
-    } catch {
+    } catch (error) {
+      console.error("WebGL renderer failed", error);
       unavailableRef.current?.();
       return undefined;
     }
 
     if (!renderer.getContext()) {
+      console.error("WebGL renderer failed", new Error("WebGL context missing"));
       renderer.dispose();
       unavailableRef.current?.();
       return undefined;
@@ -66,7 +69,8 @@ export function useThreeCanvas(canvasRef, createScene, { onUnavailable } = {}) {
     let sceneApi;
     try {
       sceneApi = createRef.current({ renderer });
-    } catch {
+    } catch (error) {
+      console.error("WebGL scene failed", error);
       renderer.dispose();
       unavailableRef.current?.();
       return undefined;
@@ -94,6 +98,7 @@ export function useThreeCanvas(canvasRef, createScene, { onUnavailable } = {}) {
         return;
       }
       sceneApi.update?.((now - startedAt) * 0.001, pointer);
+      if (!running) return;
       frameId = requestAnimationFrame(frame);
     };
 
@@ -152,20 +157,42 @@ export function useThreeCanvas(canvasRef, createScene, { onUnavailable } = {}) {
     const motionQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
     const onMotion = () => start();
 
+    let cleaned = false;
+    let onContextLost = () => {};
+    const cleanup = () => {
+      if (cleaned) return;
+      cleaned = true;
+      running = false;
+      if (frameId) cancelAnimationFrame(frameId);
+      frameId = 0;
+      resizeObserver.disconnect();
+      intersection.disconnect();
+      canvas.removeEventListener("webglcontextlost", onContextLost);
+      window.removeEventListener("pointermove", onPointerMove);
+      document.removeEventListener("visibilitychange", onVisibility);
+      motionQuery.removeEventListener("change", onMotion);
+      try {
+        sceneApi.dispose?.();
+        renderer.dispose();
+      } catch (error) {
+        console.error("WebGL dispose failed", error);
+      }
+    };
+
+    onContextLost = (event) => {
+      event.preventDefault();
+      console.error("WebGL context lost");
+      cleanup();
+      unavailableRef.current?.();
+    };
+
+    canvas.addEventListener("webglcontextlost", onContextLost);
     window.addEventListener("pointermove", onPointerMove, { passive: true });
     document.addEventListener("visibilitychange", onVisibility);
     motionQuery.addEventListener("change", onMotion);
 
-    return () => {
-      running = false;
-      if (frameId) cancelAnimationFrame(frameId);
-      resizeObserver.disconnect();
-      intersection.disconnect();
-      window.removeEventListener("pointermove", onPointerMove);
-      document.removeEventListener("visibilitychange", onVisibility);
-      motionQuery.removeEventListener("change", onMotion);
-      sceneApi.dispose?.();
-      renderer.dispose();
-    };
+    return cleanup;
+    // Nós, ligações e texto são constantes. Colocar o criador da cena nas
+    // dependências recriaria o WebGL a cada render, então o efeito usa só canvasRef.
   }, [canvasRef]);
 }

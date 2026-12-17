@@ -10,8 +10,34 @@ import {
 import { HoverCard } from "./components/ui/hover-card";
 import SectionHeading from "./components/SectionHeading";
 
+// fork:false nesta busca de commits devolve total_count 0, então os forks
+// saem no filtro. Pedimos 30 e ficamos com 10 para um fork na página não encurtar a lista.
 const COMMITS_URL =
-  "https://api.github.com/search/commits?q=author%3AMatheusTKoch&sort=author-date&order=desc&per_page=10";
+  "https://api.github.com/search/commits?q=author%3AMatheusTKoch&sort=author-date&order=desc&per_page=30";
+const COMMIT_CACHE_KEY = "portfolio:github-commits:author:MatheusTKoch:no-forks";
+const COMMIT_CACHE_TTL_MS = 5 * 60 * 1000;
+
+function readCachedCommits() {
+  try {
+    const raw = sessionStorage.getItem(COMMIT_CACHE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (!parsed || typeof parsed.savedAt !== "number" || !Array.isArray(parsed.commits)) return null;
+    if (Date.now() - parsed.savedAt > COMMIT_CACHE_TTL_MS) return null;
+    return parsed.commits;
+  } catch (error) {
+    console.warn("Commit cache unavailable", error);
+    return null;
+  }
+}
+
+function writeCachedCommits(commits) {
+  try {
+    sessionStorage.setItem(COMMIT_CACHE_KEY, JSON.stringify({ savedAt: Date.now(), commits }));
+  } catch (error) {
+    console.warn("Commit cache unavailable", error);
+  }
+}
 
 function formatCommitDate(iso) {
   const date = new Date(iso);
@@ -117,6 +143,13 @@ function Activity() {
   const [status, setStatus] = useState("loading");
 
   useEffect(() => {
+    const cached = readCachedCommits();
+    if (cached) {
+      setCommits(cached);
+      setStatus(cached.length ? "ready" : "empty");
+      return undefined;
+    }
+
     const controller = new AbortController();
 
     fetch(COMMITS_URL, {
@@ -130,7 +163,7 @@ function Activity() {
       .then((data) => {
         const items = Array.isArray(data.items) ? data.items : [];
         const next = items
-          .filter((item) => item.repository?.private !== true)
+          .filter((item) => item.repository?.private !== true && item.repository?.fork !== true)
           .slice(0, 10)
           .map((item) => ({
             id: item.sha,
@@ -138,6 +171,7 @@ function Activity() {
             message: firstLine(item.commit?.message),
             repo: item.repository?.name || ""
           }));
+        writeCachedCommits(next);
         setCommits(next);
         setStatus(next.length ? "ready" : "empty");
       })

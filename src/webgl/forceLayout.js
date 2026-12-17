@@ -123,6 +123,23 @@ export function createForceLayout(nodeDefs, linkDefs, width, height) {
     });
   }
 
+  // Um passo de integração corresponde a 1/60 s, para o movimento não depender do Hz da tela.
+  const STEP_SECONDS = 1 / 60;
+  const MAX_STEPS = 4;
+  let leftover = 0;
+
+  function advance(elapsedSeconds, time, options) {
+    const elapsed = Number(elapsedSeconds);
+    if (!Number.isFinite(elapsed) || elapsed <= 0) return;
+    leftover += Math.min(elapsed, STEP_SECONDS * MAX_STEPS);
+    let steps = 0;
+    while (leftover >= STEP_SECONDS && steps < MAX_STEPS) {
+      step(time, options);
+      leftover -= STEP_SECONDS;
+      steps += 1;
+    }
+  }
+
   function preheat(iterations = 320) {
     for (let index = 0; index < iterations; index += 1) step(0, { drift: false });
     bodies.forEach((body) => {
@@ -166,5 +183,5 @@ export function createForceLayout(nodeDefs, linkDefs, width, height) {
     });
   }
 
-  return { bodies, edges, step, preheat, resize, dragTo, releaseDrag };
+  return { bodies, edges, step, advance, preheat, resize, dragTo, releaseDrag };
 }

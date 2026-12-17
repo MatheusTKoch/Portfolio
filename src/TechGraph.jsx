@@ -140,6 +140,9 @@ function TechGraph({ nodes, links, onUnavailable }) {
     scene.add(pointCloud);
 
     const scales = new Map();
+    const paintedStyle = new Map();
+    let bodyById = new Map();
+    let lastTime = -1;
 
     const paint = () => {
       if (!sim) return;
@@ -182,10 +185,17 @@ function TechGraph({ nodes, links, onUnavailable }) {
         const element = nodeEls.current[body.id];
         if (!element) return;
         const targetScale = body.id === active ? 1.25 : 1;
-        const scale = (scales.get(body.id) ?? 1) + (targetScale - (scales.get(body.id) ?? 1)) * 0.22;
+        const currentScale = scales.get(body.id) ?? 1;
+        let scale = currentScale + (targetScale - currentScale) * 0.22;
+        if (Math.abs(targetScale - scale) < 0.001) scale = targetScale;
         scales.set(body.id, scale);
-        element.style.transform = `translate3d(${body.x}px, ${body.y}px, 0) translate(-50%, -50%) scale(${scale})`;
-        element.style.opacity = dim ? "0.34" : "1";
+        const transform = `translate3d(${body.x}px, ${body.y}px, 0) translate(-50%, -50%) scale(${scale})`;
+        const opacity = dim ? "0.34" : "1";
+        const previous = paintedStyle.get(body.id);
+        if (previous && previous.transform === transform && previous.opacity === opacity) return;
+        element.style.transform = transform;
+        element.style.opacity = opacity;
+        paintedStyle.set(body.id, { transform, opacity });
       });
       pointGeometry.attributes.position.needsUpdate = true;
       pointGeometry.attributes.aSize.needsUpdate = true;
@@ -196,13 +206,17 @@ function TechGraph({ nodes, links, onUnavailable }) {
       const card = cardRef.current;
       if (!card) return;
       const node = active ? byId.get(active) : null;
-      const body = node ? sim.bodies.find((item) => item.id === active) : null;
+      const body = node ? bodyById.get(active) : null;
       if (!node || !body) {
-        card.style.opacity = "0";
+        if (card.style.opacity !== "0") card.style.opacity = "0";
         return;
       }
-      if (cardTitleRef.current) cardTitleRef.current.textContent = node.label;
-      if (cardBodyRef.current) cardBodyRef.current.textContent = node.description;
+      if (cardTitleRef.current && cardTitleRef.current.textContent !== node.label) {
+        cardTitleRef.current.textContent = node.label;
+      }
+      if (cardBodyRef.current && cardBodyRef.current.textContent !== node.description) {
+        cardBodyRef.current.textContent = node.description;
+      }
       const cardWidth = card.offsetWidth || 230;
       const cardHeight = card.offsetHeight || 88;
       let x = body.x + 34;
@@ -210,8 +224,9 @@ function TechGraph({ nodes, links, onUnavailable }) {
       if (x + cardWidth > width - 10) x = body.x - cardWidth - 34;
       if (x < 10) x = 10;
       y = Math.max(10, Math.min(height - cardHeight - 10, y));
-      card.style.opacity = "1";
-      card.style.transform = `translate3d(${x}px, ${y}px, 0)`;
+      const cardTransform = `translate3d(${x}px, ${y}px, 0)`;
+      if (card.style.opacity !== "1") card.style.opacity = "1";
+      if (card.style.transform !== cardTransform) card.style.transform = cardTransform;
     };
 
     return {
@@ -223,6 +238,7 @@ function TechGraph({ nodes, links, onUnavailable }) {
         if (!sim) {
           sim = createForceLayout(nodes, links, nextWidth, nextHeight);
           sim.preheat();
+          bodyById = new Map(sim.bodies.map((body) => [body.id, body]));
         } else {
           sim.resize(nextWidth, nextHeight);
         }
@@ -234,7 +250,13 @@ function TechGraph({ nodes, links, onUnavailable }) {
         const drag = dragRef.current;
         if (drag?.moved) sim.dragTo(drag.id, drag.x, drag.y);
         else sim.releaseDrag();
-        if (!prefersReducedMotion()) sim.step(time, { drift: true });
+        if (!prefersReducedMotion()) {
+          const elapsed = lastTime < 0 ? 1 / 60 : time - lastTime;
+          lastTime = time;
+          sim.advance(elapsed, time, { drift: true });
+        } else {
+          lastTime = -1;
+        }
         paint();
         renderer.render(scene, camera);
       },
